@@ -197,6 +197,10 @@ Status TunerFilter::setDataSource(const shared_ptr<ITunerFilter>& filter) {
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
     }
 
+    if (filter == nullptr || filter->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
+    }
+
     ITunerFilter* tunerFilter = filter.get();
     sp<IFilter> hidlFilter = static_cast<TunerFilter*>(tunerFilter)->getHalFilter();
     Result res = mFilter->setDataSource(hidlFilter);

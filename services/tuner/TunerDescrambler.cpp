@@ -40,6 +40,10 @@ Status TunerDescrambler::setDemuxSource(const std::shared_ptr<ITunerDemux>& demu
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
     }
 
+    if (demux == nullptr || demux->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
+    }
+
     Result res = mDescrambler->setDemuxSource(static_cast<TunerDemux*>(demux.get())->getId());
     if (res != Result::SUCCESS) {
         return ::ndk::ScopedAStatus::fromServiceSpecificError(static_cast<int32_t>(res));
@@ -67,6 +71,10 @@ Status TunerDescrambler::addPid(const TunerDemuxPid& pid,
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
     }
 
+    if (optionalSourceFilter != nullptr && optionalSourceFilter->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
+    }
+
     sp<IFilter> halFilter = (optionalSourceFilter == NULL)
             ? NULL : static_cast<TunerFilter*>(optionalSourceFilter.get())->getHalFilter();
     Result res = mDescrambler->addPid(getHidlDemuxPid(pid), halFilter);
@@ -81,6 +89,10 @@ Status TunerDescrambler::removePid(const TunerDemuxPid& pid,
     if (mDescrambler == nullptr) {
         ALOGE("IDescrambler is not initialized");
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
+    }
+
+    if (optionalSourceFilter != nullptr && optionalSourceFilter->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
     }
 
     sp<IFilter> halFilter = (optionalSourceFilter == NULL)

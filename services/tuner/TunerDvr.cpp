@@ -76,6 +76,10 @@ Status TunerDvr::attachFilter(const shared_ptr<ITunerFilter>& filter) {
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
     }
 
+    if (filter == nullptr || filter->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
+    }
+
     ITunerFilter* tunerFilter = filter.get();
     sp<IFilter> hidlFilter = static_cast<TunerFilter*>(tunerFilter)->getHalFilter();
     if (hidlFilter == NULL) {
@@ -93,6 +97,10 @@ Status TunerDvr::detachFilter(const shared_ptr<ITunerFilter>& filter) {
     if (mDvr == NULL) {
         ALOGE("IDvr is not initialized");
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
+    }
+
+    if (filter == nullptr || filter->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
     }
 
     ITunerFilter* tunerFilter = filter.get();
