@@ -1306,8 +1306,22 @@ void NuPlayer::Renderer::onNewAudioMediaTime(int64_t mediaTimeUs) {
     int64_t nowUs = ALooper::GetNowUs();
     if (mNextAudioClockUpdateTimeUs >= 0) {
         if (nowUs >= mNextAudioClockUpdateTimeUs) {
+            // Update anchor only when updateAnchor() is called; setting mAnchorTimeMediaUs
+            // unconditionally caused video scheduling to stall on the initial anchor.
             int64_t nowMediaUs = mediaTimeUs - getPendingAudioPlayoutDurationUs(nowUs);
-            mMediaClock->updateAnchor(nowMediaUs, nowUs, mediaTimeUs);
+            // Clamp to current clock to prevent backward jumps caused by stale
+            // getPlayedOutDurationUs() after AudioTrack restart (device stall correction).
+            // Use maxMediaTimeUs=-1 when clamping so clock can advance past audio EOS.
+            int64_t currentMediaUs;
+            if (mMediaClock->getMediaTime(nowUs, &currentMediaUs) == OK
+                    && nowMediaUs < currentMediaUs) {
+                nowMediaUs = currentMediaUs;
+                mMediaClock->updateAnchor(nowMediaUs, nowUs, -1);
+            } else {
+                mMediaClock->updateAnchor(nowMediaUs, nowUs, mediaTimeUs);
+            }
+            mAnchorTimeMediaUs = mediaTimeUs;
+            mAnchorNumFramesWritten = mNumFramesWritten;
             mUseVirtualAudioSink = false;
             mNextAudioClockUpdateTimeUs = nowUs + kMinimumAudioClockUpdatePeriodUs;
         }
@@ -1325,12 +1339,12 @@ void NuPlayer::Renderer::onNewAudioMediaTime(int64_t mediaTimeUs) {
             // and it's paced by system clock.
             ALOGW("AudioSink stuck. ARE YOU CONNECTED TO AUDIO OUT? Switching to system clock.");
             mMediaClock->updateAnchor(mAudioFirstAnchorTimeMediaUs, nowUs, mediaTimeUs);
+            mAnchorTimeMediaUs = mediaTimeUs;
+            mAnchorNumFramesWritten = mNumFramesWritten;
             mUseVirtualAudioSink = true;
         }
     }
-    mAnchorNumFramesWritten = mNumFramesWritten;
     mAudioAnchorTimeMediaUs = mediaTimeUs;
-    mAnchorTimeMediaUs = mediaTimeUs;
 }
 
 // Called without mLock acquired.
@@ -1386,7 +1400,9 @@ void NuPlayer::Renderer::postDrainVideoQueue() {
             clearAnchorTime();
         }
         if (mAnchorTimeMediaUs < 0) {
-            mMediaClock->updateAnchor(mediaTimeUs, nowUs, mediaTimeUs);
+            // With audio, run clock freely so video is not blocked on next audio anchor.
+            int64_t maxMediaUs = mHasAudio ? -1 : mediaTimeUs + kDefaultVideoFrameIntervalUs;
+            mMediaClock->updateAnchor(mediaTimeUs, nowUs, maxMediaUs);
             mAnchorTimeMediaUs = mediaTimeUs;
         }
     }
@@ -1400,7 +1416,6 @@ void NuPlayer::Renderer::postDrainVideoQueue() {
         msg->post();
     } else {
         int64_t twoVsyncsUs = 2 * (mVideoScheduler->getVsyncPeriod() / 1000);
-
         // post 2 display refreshes before rendering is due
         mMediaClock->addTimer(msg, mediaTimeUs, -twoVsyncsUs);
     }
@@ -1835,6 +1850,9 @@ void NuPlayer::Renderer::onAudioSinkChanged() {
     if (mAudioSink->getFramesWritten(&written) == OK) {
         mNumFramesWritten = written;
     }
+    // Reset so next anchor update waits for ts.mPosition > 0 on the new AudioTrack,
+    // preventing corrupted anchor from stale getPlayedOutDurationUs() after restart.
+    mNextAudioClockUpdateTimeUs = -1;
 }
 
 void NuPlayer::Renderer::onDisableOffloadAudio() {
