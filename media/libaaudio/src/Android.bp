@@ -94,7 +94,9 @@ cc_defaults {
         "-Werror",
         "-Wunused",
         "-Wthread-safety",
-        "-fstack-protector-strong",
+        "-fstack-protector-all",
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=2",
         "-fno-builtin-__memcpy_chk",
         "-fno-builtin-__memset_chk",
         "-fno-builtin-__memmove_chk",
@@ -169,6 +171,10 @@ cc_library {
     cflags: [
         // AAUDIO_API is used to explicitly export a function or a variable as a visible symbol.
         "-DAAUDIO_API=__attribute__((visibility(\"default\")))",
+        // stub builds (stubs: symbol_file) link without libc; -fstack-protector-all from
+        // libaaudio_defaults would insert __stack_chk_fail refs in every stub function,
+        // which fails to link. -fstack-protector-strong avoids canary on trivial stubs.
+        "-fstack-protector-strong",
     ],
 
     shared_libs: [
@@ -239,6 +245,23 @@ cc_library {
     srcs: [
         "fifo/FifoBuffer.cpp",
         "fifo/FifoControllerBase.cpp",
+    ],
+    cflags: [
+        "-fstack-protector-all",
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=2",
+        "-fno-builtin-__memcpy_chk",
+        "-fno-builtin-__memset_chk",
+        "-fno-builtin-__memmove_chk",
+        "-fno-builtin-__strcpy_chk",
+        "-fno-builtin-__snprintf_chk",
+    ],
+    ldflags: [
+        "-Wl,-u,__memcpy_chk",
+        "-Wl,-u,__memset_chk",
+        "-Wl,-u,__memmove_chk",
+        "-Wl,-u,__strcpy_chk",
+        "-Wl,-u,__snprintf_chk",
     ],
 }
 
@@ -373,6 +396,21 @@ cc_library {
         "-Werror",
         "-Wunused",
         "-Wthread-safety",
+        "-fstack-protector-all",
+        "-U_FORTIFY_SOURCE",
+        "-D_FORTIFY_SOURCE=2",
+        "-fno-builtin-__memcpy_chk",
+        "-fno-builtin-__memset_chk",
+        "-fno-builtin-__memmove_chk",
+        "-fno-builtin-__strcpy_chk",
+        "-fno-builtin-__snprintf_chk",
+    ],
+    ldflags: [
+        "-Wl,-u,__memcpy_chk",
+        "-Wl,-u,__memset_chk",
+        "-Wl,-u,__memmove_chk",
+        "-Wl,-u,__strcpy_chk",
+        "-Wl,-u,__snprintf_chk",
     ],
     sanitize: {
         integer_overflow: true,
