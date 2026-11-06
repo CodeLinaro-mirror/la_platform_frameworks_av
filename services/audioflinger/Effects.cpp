@@ -2380,7 +2380,9 @@ void EffectChain::process_l() {
             mOutBuffer->update();
         }
         for (size_t i = 0; i < size; i++) {
-            mEffects[i]->process();
+            if (!(mEffects[i]->desc().flags & EFFECT_FLAG_HW_ACC_TUNNEL)) {
+                mEffects[i]->process();
+            }
         }
         mInBuffer->commit();
         if (mInBuffer->audioBuffer()->raw != mOutBuffer->audioBuffer()->raw) {
