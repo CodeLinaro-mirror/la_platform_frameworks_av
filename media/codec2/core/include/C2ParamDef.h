@@ -206,6 +206,8 @@ protected:
         // TODO: assert(size == BASE_SIZE);
         size = CalcSize(flexCount, size);
         if (size > 0) {
+            // CalcSize ensures size >= BASE_SIZE (sizeof(S) + sizeof(C2Param))
+            // which is >= sizeof(C2Param).
             return ::operator new(size);
         }
         return nullptr;
