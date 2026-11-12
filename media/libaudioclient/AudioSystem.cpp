@@ -1568,6 +1568,9 @@ status_t AudioSystem::listAudioPorts(audio_port_role_t role,
             legacy2aidl_audio_port_role_t_AudioPortRole(role));
     media::AudioPortType typeAidl = VALUE_OR_RETURN_STATUS(
             legacy2aidl_audio_port_type_t_AudioPortType(type));
+    // Capture the capacity of the caller's buffer before it is overwritten
+    // with the count reported by the server.
+    const size_t maxPorts = *num_ports;
     Int numPortsAidl;
     numPortsAidl.value = VALUE_OR_RETURN_STATUS(convertIntegral<int32_t>(*num_ports));
     std::vector<media::AudioPortFw> portsAidl;
@@ -1577,8 +1580,13 @@ status_t AudioSystem::listAudioPorts(audio_port_role_t role,
             aps->listAudioPorts(roleAidl, typeAidl, &numPortsAidl, &portsAidl, &generationAidl)));
     *num_ports = VALUE_OR_RETURN_STATUS(convertIntegral<unsigned int>(numPortsAidl.value));
     *generation = VALUE_OR_RETURN_STATUS(convertIntegral<unsigned int>(generationAidl));
-    RETURN_STATUS_IF_ERROR(convertRange(portsAidl.begin(), portsAidl.end(), ports,
-                                        aidl2legacy_AudioPortFw_audio_port_v7));
+    // Never write more entries than the caller allocated, regardless of how
+    // many the server returned. ports may be nullptr when maxPorts == 0.
+    if (ports != nullptr) {
+        const size_t numToCopy = std::min(portsAidl.size(), maxPorts);
+        RETURN_STATUS_IF_ERROR(convertRange(portsAidl.begin(), portsAidl.begin() + numToCopy,
+                                            ports, aidl2legacy_AudioPortFw_audio_port_v7));
+    }
     return OK;
 }
 
@@ -1642,7 +1650,9 @@ status_t AudioSystem::listAudioPatches(unsigned int* num_patches,
     const sp<IAudioPolicyService>& aps = AudioSystem::get_audio_policy_service();
     if (aps == 0) return PERMISSION_DENIED;
 
-
+    // Capture the capacity of the caller's buffer before it is overwritten
+    // with the count reported by the server.
+    const size_t maxPatches = *num_patches;
     Int numPatchesAidl;
     numPatchesAidl.value = VALUE_OR_RETURN_STATUS(convertIntegral<int32_t>(*num_patches));
     std::vector<media::AudioPatchFw> patchesAidl;
@@ -1652,8 +1662,14 @@ status_t AudioSystem::listAudioPatches(unsigned int* num_patches,
             aps->listAudioPatches(&numPatchesAidl, &patchesAidl, &generationAidl)));
     *num_patches = VALUE_OR_RETURN_STATUS(convertIntegral<unsigned int>(numPatchesAidl.value));
     *generation = VALUE_OR_RETURN_STATUS(convertIntegral<unsigned int>(generationAidl));
-    RETURN_STATUS_IF_ERROR(convertRange(patchesAidl.begin(), patchesAidl.end(), patches,
-                                        aidl2legacy_AudioPatchFw_audio_patch));
+    // Never write more entries than the caller allocated, regardless of how
+    // many the server returned. patches may be nullptr when maxPatches == 0.
+    if (patches != nullptr) {
+        const size_t numToCopy = std::min(patchesAidl.size(), maxPatches);
+        RETURN_STATUS_IF_ERROR(convertRange(patchesAidl.begin(),
+                                            patchesAidl.begin() + numToCopy, patches,
+                                            aidl2legacy_AudioPatchFw_audio_patch));
+    }
     return OK;
 }
 
