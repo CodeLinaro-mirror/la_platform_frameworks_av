@@ -280,14 +280,19 @@ media_status_t AACSource::read(
     if (options && options->getSeekTo(&seekTimeUs, &mode)) {
         if (mFrameDurationUs > 0) {
             int64_t seekFrame = 0;
+            bool overflowed = false;
             switch(mode & 0x7) {
                 case ReadOptions::SEEK_NEXT_SYNC:
                     // "at or after"
-                    seekFrame = (seekTimeUs + mFrameDurationUs - 1) / mFrameDurationUs;
+                    overflowed = __builtin_add_overflow(
+                            seekTimeUs, mFrameDurationUs - 1, &seekFrame);
+                    seekFrame /= mFrameDurationUs;
                     break;
                 case ReadOptions::SEEK_CLOSEST_SYNC:
                 case ReadOptions::SEEK_CLOSEST:
-                    seekFrame = (seekTimeUs + mFrameDurationUs/2) / mFrameDurationUs;
+                    overflowed = __builtin_add_overflow(
+                            seekTimeUs, mFrameDurationUs / 2, &seekFrame);
+                    seekFrame /= mFrameDurationUs;
                     break;
                 case ReadOptions::SEEK_PREVIOUS_SYNC:
                 default:
@@ -295,7 +300,7 @@ media_status_t AACSource::read(
                     seekFrame = seekTimeUs / mFrameDurationUs;
                     break;
             }
-            if (seekFrame < 0 || seekFrame >= (int64_t)mOffsetVector.size()) {
+            if (overflowed || seekFrame < 0 || seekFrame >= (int64_t)mOffsetVector.size()) {
                 android_errorWriteLog(0x534e4554, "70239507");
                 return AMEDIA_ERROR_MALFORMED;
             }

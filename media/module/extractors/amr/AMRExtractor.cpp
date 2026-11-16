@@ -287,18 +287,27 @@ media_status_t AMRSource::read(
         size_t size;
         const int64_t frameDurationUs = 20000LL;  // 20ms per frame.
         int64_t seekFrame = 0;
+        bool overflowed = false;
         switch(mode & 0x7) {
             case ReadOptions::SEEK_NEXT_SYNC:
-                seekFrame = (seekTimeUs + frameDurationUs - 1) / frameDurationUs;
+                overflowed = __builtin_add_overflow(
+                        seekTimeUs, frameDurationUs - 1, &seekFrame);
+                seekFrame /= frameDurationUs;
                 break;
             case ReadOptions::SEEK_CLOSEST_SYNC:
             case ReadOptions::SEEK_CLOSEST:
-                seekFrame = (seekTimeUs + frameDurationUs/2) / frameDurationUs;
+                overflowed = __builtin_add_overflow(
+                        seekTimeUs, frameDurationUs / 2, &seekFrame);
+                seekFrame /= frameDurationUs;
                 break;
             case ReadOptions::SEEK_PREVIOUS_SYNC:
             default:
                 seekFrame = seekTimeUs / frameDurationUs;
                 break;
+        }
+        if (overflowed) {
+            android_errorWriteLog(0x534e4554, "179062958");
+            return AMEDIA_ERROR_MALFORMED;
         }
         mCurrentTimeUs = seekFrame * frameDurationUs;
 
@@ -309,7 +318,10 @@ media_status_t AMRSource::read(
 
         mOffset = mOffsetTable[index] + (mIsWide ? 9 : 6);
 
-        for (size_t i = 0; i< seekFrame - index * 50; i++) {
+        // Signed so a negative seekFrame (already clamped to index 0 above) yields a
+        // non-positive bound instead of wrapping to a huge unsigned loop count.
+        const int64_t framesToSkip = seekFrame - (int64_t)(index * 50);
+        for (int64_t i = 0; i < framesToSkip; i++) {
             media_status_t err;
             if ((err = getFrameSizeByOffset(mDataSource, mOffset,
                             mIsWide, &size)) != OK) {
