@@ -213,6 +213,10 @@ Status TunerFrontend::setLnb(const shared_ptr<ITunerLnb>& lnb) {
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
     }
 
+    if (lnb == nullptr || lnb->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
+    }
+
     Result status = mFrontend->setLnb(static_cast<TunerLnb*>(lnb.get())->getId());
     if (status == Result::SUCCESS) {
         return Status::ok();

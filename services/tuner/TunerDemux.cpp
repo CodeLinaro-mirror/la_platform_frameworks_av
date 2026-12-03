@@ -128,6 +128,10 @@ Status TunerDemux::getAvSyncHwId(const shared_ptr<ITunerFilter>& tunerFilter, in
         return Status::fromServiceSpecificError(static_cast<int32_t>(Result::UNAVAILABLE));
     }
 
+    if (tunerFilter == nullptr || tunerFilter->isRemote()) {
+        return Status::fromServiceSpecificError(static_cast<int32_t>(Result::INVALID_ARGUMENT));
+    }
+
     uint32_t avSyncHwId;
     Result res;
     sp<IFilter> halFilter = static_cast<TunerFilter*>(tunerFilter.get())->getHalFilter();
