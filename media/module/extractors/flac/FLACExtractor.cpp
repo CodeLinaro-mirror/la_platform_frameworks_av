@@ -717,9 +717,14 @@ media_status_t FLACSource::read(
             sample = 0LL;
         } else {
             // sample and total samples are both zero-based, and seek to EOF ok
-            sample = (seekTimeUs * mParser->getSampleRate()) / 1000000LL;
-            if (sample >= mParser->getTotalSamples()) {
+            const int64_t sampleRate = mParser->getSampleRate();
+            if (sampleRate != 0 && seekTimeUs > INT64_MAX / sampleRate) {
                 sample = mParser->getTotalSamples();
+            } else {
+                sample = (seekTimeUs * sampleRate) / 1000000LL;
+                if (sample >= mParser->getTotalSamples()) {
+                    sample = mParser->getTotalSamples();
+                }
             }
         }
         buffer = mParser->readBuffer(sample);
